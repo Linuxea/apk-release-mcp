@@ -1,7 +1,7 @@
 [project]
-name = "tomcat-file-server-mcp"
+name = "apk-release-mcp"
 version = "0.1.0"
-description = "Read-only MCP server for Tomcat directory-listing file servers: list, search, read text and guarded download (stdio)"
+description = "APK release file server MCP server: list, search, read text and guarded download over Tomcat directory listings (stdio)"
 readme = "README.md"
 authors = [
     { name = "linuxea", email = "linuxea@foxmail.com" }
@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-tomcat-file-server-mcp = "tomcat_file_server_mcp.server:main"
+apk-release-mcp = "apk_release_mcp.server:main"
 
 [build-system]
 requires = ["uv_build>=0.12.9,<0.13.0"]

@@ -15,9 +15,9 @@ import sys
 
 from mcp import Client
 
-from tomcat_file_server_mcp import tools
-from tomcat_file_server_mcp.client import FileServerError
-from tomcat_file_server_mcp.tools import mcp
+from apk_release_mcp import tools
+from apk_release_mcp.client import FileServerError
+from apk_release_mcp.tools import mcp
 
 EXPECTED_TOOLS = {
     "fileserver_list_files",

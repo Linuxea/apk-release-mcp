@@ -1,4 +1,4 @@
-"""tomcat_file_server_mcp 客户端测试：本地 mock HTTP 服务器，完全离线。"""
+"""apk_release_mcp 客户端测试：本地 mock HTTP 服务器，完全离线。"""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from tomcat_file_server_mcp.client import (
+from apk_release_mcp.client import (
     ENV_BASE_URL,
     FileServerClient,
     FileServerError,

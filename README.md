@@ -1,8 +1,8 @@
-# tomcat-file-server-mcp
+# apk-release-mcp
 
-面向 **Tomcat 默认目录列表**的只读文件服务器 MCP 服务器（stdio）。
+APK 发布/分发文件服务器 MCP 服务器（stdio），底层面向 **Tomcat 默认目录列表**实现。
 
-Tomcat 默认 Servlet 可以把一个目录以 HTML 目录页的形式暴露成静态文件服务器（没有 API、无鉴权、也不关心文件类型）。本 MCP 解析该目录页，提供列目录、递归搜索、元数据查询、读取小文本与受限下载能力。
+业务上是查包、找最新版本、读更新说明、下载安装包的只读发布库；Tomcat 默认 Servlet 把一个目录以 HTML 目录页的形式暴露成静态文件服务器（没有 API、无鉴权、也不关心文件类型），本 MCP 解析该目录页，提供列目录、递归搜索、元数据查询、读取小文本与受限下载能力。工具名保持通用的 `fileserver_` 前缀，换用其他文件目录也适用。
 
 基于 MCP Python SDK v2（`mcp>=2.3`，`MCPServer` 装饰器 API），同时兼容 2026-07-28 新协议与老式 `initialize` 握手。HTTP 只用标准库 `urllib`，且忽略环境代理变量（内网直连）。
 
@@ -43,7 +43,7 @@ OpenCode 全局配置示例（`~/.config/opencode/opencode.json` 的 `mcp.server
 {
   "mcp": {
     "servers": {
-      "tomcat-file-server": {
+      "apk-release": {
         "type": "local",
         "command": [
           "uv",
@@ -51,8 +51,8 @@ OpenCode 全局配置示例（`~/.config/opencode/opencode.json` 的 `mcp.server
           "run",
           "--offline",
           "--from",
-          "git+https://github.com/Linuxea/tomcat-file-server-mcp.git@<full-commit-sha>",
-          "tomcat-file-server-mcp"
+          "git+https://github.com/Linuxea/apk-release-mcp.git@<full-commit-sha>",
+          "apk-release-mcp"
         ],
         "environment": {
           "FILE_SERVER_BASE_URL": "http://<host>:8081/files/"
@@ -69,10 +69,10 @@ OpenCode 全局配置示例（`~/.config/opencode/opencode.json` 的 `mcp.server
 
 ```bash
 uv sync
-uv run --directory /path/to/tomcat-file-server-mcp tomcat-file-server-mcp
+uv run --directory /path/to/apk-release-mcp apk-release-mcp
 ```
 
-（首次用 `uv tool run --from git+https://github.com/Linuxea/tomcat-file-server-mcp.git@<sha> ...` 预热缓存，之后再加 `--offline`。）
+（首次用 `uv tool run --from git+https://github.com/Linuxea/apk-release-mcp.git@<sha> ...` 预热缓存，之后再加 `--offline`。）
 
 ## 开发与测试
 

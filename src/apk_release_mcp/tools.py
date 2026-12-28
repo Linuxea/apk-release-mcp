@@ -1,4 +1,4 @@
-"""Tomcat 目录列表文件服务器 MCP 工具集（只读查询 + 受限本地下载）。
+"""APK 发布文件服务器 MCP 工具集（只读查询 + 受限本地下载）。
 
 严格遵守：
 - 只读访问远程服务器（列目录 / 搜索 / 读文本 / 下载），不提供上传、删除、改名；
@@ -32,13 +32,13 @@ from .client import (
     FileServerError,
 )
 
-logger = logging.getLogger("tomcat_file_server_mcp")
+logger = logging.getLogger("apk_release_mcp")
 
 mcp = MCPServer(
-    "tomcat-file-server",
-    title="Tomcat 目录列表文件服务器",
+    "apk-release",
+    title="APK 发布文件服务器",
     instructions=(
-        f"通过 Tomcat 默认目录列表访问文件服务器（只读；根目录来自环境变量 {ENV_BASE_URL}）。"
+        f"APK 发布文件服务器（底层 Tomcat 默认目录列表，只读；根目录来自环境变量 {ENV_BASE_URL}）。"
         "列目录用 fileserver_list_files（支持子目录 path、扩展名 ext、名称子串与 limit）；"
         "跨目录按文件名搜索用 fileserver_search_files；"
         "看单个文件详情用 fileserver_get_file_info；"

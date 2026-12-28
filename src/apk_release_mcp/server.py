@@ -1,4 +1,4 @@
-"""tomcat-file-server-mcp MCP 服务器入口（stdio）。日志只写 stderr，stdout 专用于 MCP 协议。"""
+"""apk-release-mcp MCP 服务器入口（stdio）。日志只写 stderr，stdout 专用于 MCP 协议。"""
 
 from __future__ import annotations
 

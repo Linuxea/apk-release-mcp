@@ -1,4 +1,4 @@
-"""直调工具打真实 Tomcat 目录列表文件服务器（只读，不下载大文件）。
+"""直调工具打真实 APK 发布文件服务器（只读，不下载大文件）。
 
 用法：
   FILE_SERVER_BASE_URL=http://<host>:8081/files/ uv run python scripts/smoke_test.py
@@ -10,8 +10,8 @@ from __future__ import annotations
 import argparse
 import json
 
-from tomcat_file_server_mcp import tools
-from tomcat_file_server_mcp.client import FileServerClient
+from apk_release_mcp import tools
+from apk_release_mcp.client import FileServerClient
 
 
 def main() -> None:

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Tomcat 目录列表文件服务器 MCP 服务器（stdio）。MCP Python SDK v2（`MCPServer` 装饰器 API，`mcp>=2.3,<3`），HTTP 只用标准库 `urllib`（忽略环境代理，内网直连）。Python 3.12+，一律用 `uv`。无 lint / CI 配置，验证手段是离线测试 + 真实服务器只读 smoke。
+APK 发布文件服务器 MCP 服务器（stdio）。MCP Python SDK v2（`MCPServer` 装饰器 API，`mcp>=2.3,<3`），HTTP 只用标准库 `urllib`（忽略环境代理，内网直连）。Python 3.12+，一律用 `uv`。无 lint / CI 配置，验证手段是离线测试 + 真实服务器只读 smoke。
 
 ## 命令
 
@@ -15,9 +15,9 @@ uv build                                # 构建验证
 
 ## 结构
 
-- `src/tomcat_file_server_mcp/client.py` — `FileServerClient`：拉目录页 HTML、解析表格行（支持子目录、过滤 `._*` 与 `../`）、`list_files` / `search_files` / `get_file_info` / `read_text_file` / `download_file`；业务错误抛 `FileServerError`
-- `src/tomcat_file_server_mcp/tools.py` — 5 个 MCP 工具，注册在模块级 `mcp = MCPServer("tomcat-file-server", ...)`；client 惰性单例 `get_client()`（`tools._client`）；`_safe` 把 `FileServerError` 转 `ToolError`
-- `src/tomcat_file_server_mcp/server.py` — stdio 入口（`tomcat-file-server-mcp` → `server:main`）
+- `src/apk_release_mcp/client.py` — `FileServerClient`：拉目录页 HTML、解析表格行（支持子目录、过滤 `._*` 与 `../`）、`list_files` / `search_files` / `get_file_info` / `read_text_file` / `download_file`；业务错误抛 `FileServerError`
+- `src/apk_release_mcp/tools.py` — 5 个 MCP 工具，注册在模块级 `mcp = MCPServer("apk-release", ...)`；client 惰性单例 `get_client()`（`tools._client`）；`_safe` 把 `FileServerError` 转 `ToolError`
+- `src/apk_release_mcp/server.py` — stdio 入口（`apk-release-mcp` → `server:main`）
 - `tests/test_client.py` — mock HTTP 服务器测试真实 HTTP/解析/子目录/搜索/下载/路径限制/大小校验
 - `tests/test_tools.py` — Fake client 测参数转发与 ToolError 封装
 - `scripts/protocol_test.py` — 内存 `Client(mcp, mode="auto"|"legacy")` 协议测试，含返回 dict 生成 structuredContent 的检查
@@ -28,7 +28,7 @@ uv build                                # 构建验证
 1. `scripts/protocol_test.py` 的 `EXPECTED_TOOLS` 集合 + `_ErrClient` / `_OkClient` 方法
 2. `README.md` 的工具清单表与开头的「5 个」计数
 3. `tests/test_tools.py` 的 import 列表 + `FakeClient`
-4. `src/tomcat_file_server_mcp/tools.py` 的 `mcp` instructions（工具引导文案）
+4. `src/apk_release_mcp/tools.py` 的 `mcp` instructions（工具引导文案）
 
 ## 硬性约定与服务器坑
 

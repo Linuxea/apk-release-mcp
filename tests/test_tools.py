@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from tomcat_file_server_mcp import tools
-from tomcat_file_server_mcp.client import FileServerError
-from tomcat_file_server_mcp.tools import (
+from apk_release_mcp import tools
+from apk_release_mcp.client import FileServerError
+from apk_release_mcp.tools import (
     download_file,
     get_file_info,
     list_files,

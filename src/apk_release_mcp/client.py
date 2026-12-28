@@ -1,4 +1,4 @@
-"""Tomcat 目录列表文件服务器客户端（只读 HTTP + 本地受限下载）。
+"""APK 发布文件服务器客户端（只读 HTTP + 本地受限下载）。
 
 服务器是 Tomcat 默认 Servlet 生成的目录页（如 `http://<host>:8081/files/`），
 没有 API、无鉴权。这里解析目录 HTML 表格，提供列目录、递归搜索、元数据、
@@ -153,7 +153,7 @@ class FileServerClient:
     def _open(self, url: str, timeout: float | None = None):
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": f"tomcat-file-server-mcp/{__version__}"},
+            headers={"User-Agent": f"apk-release-mcp/{__version__}"},
         )
         try:
             return self._opener.open(req, timeout=timeout or self.timeout)
