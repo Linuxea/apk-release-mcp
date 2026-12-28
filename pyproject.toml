@@ -1,0 +1,24 @@
+[project]
+name = "apk-file-server-mcp"
+version = "0.1.0"
+description = "APK 文件服务器（Tomcat 目录列表）MCP server：只读查询、最新构建、文本读取与受限下载（stdio）"
+readme = "README.md"
+authors = [
+    { name = "linuxea", email = "linuxea@foxmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=2.3,<3",
+]
+
+[project.scripts]
+apk-file-server-mcp = "apk_file_server_mcp.server:main"
+
+[build-system]
+requires = ["uv_build>=0.12.9,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
