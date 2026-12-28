@@ -1,4 +1,4 @@
-"""apk_file_server_mcp 客户端测试：本地 mock HTTP 服务器，完全离线。"""
+"""tomcat_file_server_mcp 客户端测试：本地 mock HTTP 服务器，完全离线。"""
 
 from __future__ import annotations
 
@@ -9,40 +9,62 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from apk_file_server_mcp.client import (
+from tomcat_file_server_mcp.client import (
     ENV_BASE_URL,
-    ApkFileClient,
-    ApkFileError,
-    parse_build_meta,
+    FileServerClient,
+    FileServerError,
+    parse_size_bytes,
 )
 
-ROWS = [
-    # (文件名, 大小文本, 日期文本, 实际内容长度)
-    ("DemoApp_1.16.0_123_ServerT_release_202612281013.apk", "2.0 KiB", "Mon, 28 Dec 2026 02:20:41 GMT", 2048),
-    ("DemoApp_1.15.0_122_Product_release_202612191839.apk", "1.0 KiB", "Sat, 19 Dec 2026 10:36:48 GMT", 1024),
-    ("DemoApp_1.15.0_122_Product_release_202612191841.aab", "0.5 KiB", "Sat, 19 Dec 2026 10:44:00 GMT", 512),
-    ("ChatApp-8.44.0-362-202612281153-Aptoide-release.apk", "3.0 KiB", "Mon, 28 Dec 2026 03:59:00 GMT", 3072),
-    ("ChatApp-8.44.0-362-202612281153-Aptoide-release.png", "0.1 KiB", "Mon, 28 Dec 2026 03:59:00 GMT", 100),
-    ("MediaApp1.21.0_27_Abroad_release_202612221000.apk", "1.0 KiB", "Tue, 22 Dec 2026 10:00:00 GMT", 1024),
-    ("MediaApp-1.21.0-202612231733-Abroad-release.aab", "1.0 KiB", "Wed, 23 Dec 2026 09:36:00 GMT", 1024),
-    ("1. Optimized the game interface for easier voice i.txt", "0.1 KiB", "Sat, 19 Dec 2026 11:06:47 GMT", 70),
-    ("ip_config.html", "0.1 KiB", "Mon, 19 Oct 2026 09:43:19 GMT", 80),
-    ("big.txt", "300.0 KiB", "Mon, 19 Oct 2026 09:43:19 GMT", 300 * 1024),
-    ("bad.apk", "2.0 KiB", "Mon, 19 Oct 2026 09:43:19 GMT", 10),
-    ("._DemoApp_1.16.0_123_ServerT_release_202612281013.apk", "4.0 KiB", "Mon, 28 Dec 2026 02:50:39 GMT", 4),
-]
+# 每个目录的行：name / size_text / date_text / kind / payload_len
+DIRS = {
+    "": [
+        ("release-2.0.0.zip", "1.0 KiB", "Tue, 29 Dec 2026 03:00:00 GMT", "file", 1024),
+        ("release-1.0.0.zip", "2.0 KiB", "Mon, 28 Dec 2026 03:00:00 GMT", "file", 2048),
+        ("release-1.0.0.png", "0.1 KiB", "Mon, 28 Dec 2026 03:00:00 GMT", "file", 100),
+        ("notes.txt", "0.1 KiB", "Sun, 27 Dec 2026 03:00:00 GMT", "file", 40),
+        ("data.json", "0.1 KiB", "Sat, 26 Dec 2026 03:00:00 GMT", "file", 20),
+        ("big.txt", "300.0 KiB", "Fri, 25 Dec 2026 03:00:00 GMT", "file", 300 * 1024),
+        ("bad.bin", "2.0 KiB", "Thu, 24 Dec 2026 03:00:00 GMT", "file", 10),
+        ("binary.txt", "0.1 KiB", "Wed, 23 Dec 2026 03:00:00 GMT", "file", 7),
+        ("sub", "-", "Mon, 28 Dec 2026 04:00:00 GMT", "dir", 0),
+        ("._junk.zip", "4.0 KiB", "Mon, 28 Dec 2026 05:00:00 GMT", "file", 4),
+    ],
+    "sub": [
+        ("nested.txt", "0.1 KiB", "Tue, 22 Dec 2026 03:00:00 GMT", "file", 30),
+        ("archive.tar.gz", "1.0 KiB", "Mon, 21 Dec 2026 03:00:00 GMT", "file", 1024),
+        ("deep", "-", "Tue, 22 Dec 2026 04:00:00 GMT", "dir", 0),
+    ],
+    "sub/deep": [
+        ("leaf.txt", "0.1 KiB", "Sun, 20 Dec 2026 03:00:00 GMT", "file", 12),
+    ],
+}
 
-TEXT_CONTENT = b"1. Optimized the game.\n2. Added CP.\n"
+TEXT_PAYLOADS = {
+    "notes.txt": b"hello notes from mock server\n",
+    "data.json": b'{"ok": true}',
+    "binary.txt": b"abc\x00def",
+    "sub/nested.txt": (b"nested note content\n" * 5)[:100],
+    "sub/deep/leaf.txt": b"leaf content",
+}
 
 
-def build_listing(files: dict[str, bytes]) -> bytes:
-    rows = []
-    for name, size_text, date_text, _ in ROWS:
-        quoted = urllib.parse.quote(name)
+def build_listing(rel_dir: str) -> bytes:
+    base = "/files/" + (f"{rel_dir}/" if rel_dir else "")
+    rows = [
+        # 父目录链接（Tomcat 子目录里会出现），解析时应跳过
+        '<tr><td align="left">&nbsp;&nbsp;\n'
+        f'<a href="{base}../"><tt>../</tt></a></td>'
+        '<td align="right"><tt>-</tt></td>'
+        '<td align="right"><tt>Mon, 28 Dec 2026 04:00:00 GMT</tt></td></tr>'
+    ]
+    for name, size_text, date_text, kind, _ in DIRS[rel_dir]:
+        display = name + ("/" if kind == "dir" else "")
+        href = urllib.parse.quote(base + display)
         rows.append(
             "<tr>\n"
             f'<td align="left">&nbsp;&nbsp;\n'
-            f'<a href="/apks/{quoted}"><tt>{name}</tt></a></td>\n'
+            f'<a href="{href}"><tt>{display}</tt></a></td>\n'
             f'<td align="right"><tt>{size_text}</tt></td>\n'
             f'<td align="right"><tt>{date_text}</tt></td>\n'
             "</tr>"
@@ -62,56 +84,68 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         path = urllib.parse.unquote(self.path)
-        if path in ("/apks/", "/apks"):
-            body = self.server.listing
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html;charset=UTF-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
-        name = path.removeprefix("/apks/")
-        data = self.server.payloads.get(name)
-        if data is None:
-            self.send_response(404)
-            self.end_headers()
-            self.wfile.write(b"not found")
-            return
-        self.send_response(200)
-        self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Length", str(len(data)))
+        if path.startswith("/files/"):
+            rel = path[len("/files/") :].rstrip("/")
+            if rel in self.server.listings and (path.endswith("/") or rel in self.server.listings):
+                if not path.endswith("/") and rel != "":
+                    # 文件或未带斜杠目录：优先匹配文件
+                    pass
+                else:
+                    body = self.server.listings[rel]
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html;charset=UTF-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+            data = self.server.payloads.get(rel)
+            if data is not None:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+        self.send_response(404)
         self.end_headers()
-        self.wfile.write(data)
+        self.wfile.write(b"not found")
 
 
 @pytest.fixture()
 def server():
     payloads = {}
-    for name, _size, _date, length in ROWS:
-        if name == "bad.apk":
-            payloads[name] = b"short"
-        elif name.endswith(".txt") and name.startswith("1. "):
-            payloads[name] = TEXT_CONTENT
-        elif name == "big.txt":
-            payloads[name] = b"big" * 10
-        elif name == "ip_config.html":
-            payloads[name] = b"<html>ip</html>"
-        else:
-            payloads[name] = b"x" * length
+    for rel_dir, rows in DIRS.items():
+        for name, _size, _date, kind, length in rows:
+            if kind != "file":
+                continue
+            rel = f"{rel_dir}/{name}" if rel_dir else name
+            if name == "bad.bin":
+                payloads[rel] = b"short"
+            elif rel in TEXT_PAYLOADS:
+                payloads[rel] = TEXT_PAYLOADS[rel]
+            elif name == "big.txt":
+                payloads[rel] = b"big" * 10  # 目录列表声明 300 KiB，读取前就会被大小拦截
+            else:
+                payloads[rel] = b"x" * length
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    httpd.listing = build_listing(payloads)
+    httpd.listings = {rel: build_listing(rel) for rel in DIRS}
     httpd.payloads = payloads
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
     try:
-        yield f"http://127.0.0.1:{httpd.server_port}/apks/", payloads
+        yield f"http://127.0.0.1:{httpd.server_port}/files/", payloads
     finally:
         httpd.shutdown()
         httpd.server_close()
 
 
 def make_client(base_url, tmp_path):
-    return ApkFileClient(base_url=base_url, download_root=str(tmp_path), timeout=5)
+    return FileServerClient(base_url=base_url, download_root=str(tmp_path), timeout=5)
+
+
+def test_parse_size_bytes():
+    assert parse_size_bytes("206845.0 KiB") == 206845 * 1024
+    assert parse_size_bytes("-") == 0
 
 
 def test_list_files_parses_and_filters(server, tmp_path):
@@ -119,97 +153,97 @@ def test_list_files_parses_and_filters(server, tmp_path):
     client = make_client(base, tmp_path)
     res = client.list_files()
     names = [f["name"] for f in res["files"]]
-    assert "._DemoApp_1.16.0_123_ServerT_release_202612281013.apk" not in names
-    assert "1. Optimized the game interface for easier voice i.txt" in names
-    assert res["total_files"] == len(ROWS) - 1
-    assert res["files"][0]["mtime_utc"] == "2026-12-28 03:59 UTC"
+    assert "._junk.zip" not in names
+    assert names[0] == "release-2.0.0.zip"
+    assert [d["name"] for d in res["directories"]] == ["sub"]
+    assert res["total_entries"] == len(DIRS[""]) - 1
     by_name = {f["name"]: f for f in res["files"]}
-    assert by_name["ChatApp-8.44.0-362-202612281153-Aptoide-release.apk"]["url"].endswith(
-        "/apks/ChatApp-8.44.0-362-202612281153-Aptoide-release.apk"
-    )
+    assert by_name["release-2.0.0.zip"]["url"] == base + "release-2.0.0.zip"
 
-    only_demo = client.list_files(app="demoApp", ext="apk")
-    assert [f["name"] for f in only_demo["files"]] == [
-        "DemoApp_1.16.0_123_ServerT_release_202612281013.apk",
-        "DemoApp_1.15.0_122_Product_release_202612191839.apk",
+    zips = client.list_files(ext="zip")
+    assert [f["name"] for f in zips["files"]] == [
+        "release-2.0.0.zip",
+        "release-1.0.0.zip",
     ]
-    limited = client.list_files(limit=2)
-    assert limited["count"] == 2 and len(limited["files"]) == 2
+    filtered = client.list_files(name_contains="NOTES")
+    assert [f["name"] for f in filtered["files"]] == ["notes.txt"]
+    assert filtered["directories"] == []
+    dirs = client.list_files(name_contains="sub")
+    assert [d["name"] for d in dirs["directories"]] == ["sub"]
+    assert client.list_files(limit=2)["count"] == 2
 
 
-def test_latest_builds(server, tmp_path):
+def test_list_subdirectory_and_reject_traversal(server, tmp_path):
     base, _ = server
     client = make_client(base, tmp_path)
-    res = client.latest_builds()
-    by_app = {b["app"]: b for b in res["builds"]}
-    assert by_app["DemoApp"]["name"] == "DemoApp_1.16.0_123_ServerT_release_202612281013.apk"
-    assert by_app["DemoApp"]["version"] == "1.16.0"
-    assert by_app["DemoApp"]["build"] == "123"
-    assert by_app["DemoApp"]["channel"] == "ServerT"
-    assert by_app["MediaApp"]["ext"] == "apk"
-    assert by_app["ChatApp"]["channel"] == "Aptoide"
+    sub = client.list_files(path="/sub/")
+    assert sub["path"] == "sub"
+    assert [f["name"] for f in sub["files"]] == ["nested.txt", "archive.tar.gz"]
+    assert [d["path"] for d in sub["directories"]] == ["sub/deep"]
 
-    with_aab = client.latest_builds(include_aab=True)
-    by_app_aab = {b["app"]: b for b in with_aab["builds"]}
-    assert by_app_aab["MediaApp"]["ext"] == "aab"
-
-    one = client.latest_builds(apps="DemoApp,Nope")
-    assert [b["app"] for b in one["builds"]] == ["DemoApp"]
-    assert one["missing_apps"] == ["nope"]
+    with pytest.raises(FileServerError, match="不能包含 .."):
+        client.list_files(path="../outside")
+    with pytest.raises(FileServerError, match="不能包含 .."):
+        client.list_files(path="sub/../../etc")
+    with pytest.raises(FileServerError, match="请使用 / 分隔"):
+        client.list_files(path="sub\\deep")
 
 
-def test_missing_base_url_env(monkeypatch):
-    monkeypatch.delenv(ENV_BASE_URL, raising=False)
-    with pytest.raises(ApkFileError, match=ENV_BASE_URL):
-        ApkFileClient()
-
-
-def test_parse_build_meta():
-    assert parse_build_meta("Sample2.42.0_144_Abroad_release_202612251720.apk") == {
-        "version": "2.42.0",
-        "build": "144",
-        "channel": "Abroad",
-    }
-    assert parse_build_meta("Mystery41.apk") == {"version": None, "build": None, "channel": None}
+def test_search_files(server, tmp_path):
+    base, _ = server
+    client = make_client(base, tmp_path)
+    found = client.search_files(query="leaf", max_depth=2)
+    assert [f["path"] for f in found["files"]] == ["sub/deep/leaf.txt"]
+    shallow = client.search_files(query="leaf", max_depth=1)
+    assert shallow["files"] == []
+    nested = client.search_files(query="nested")
+    assert [f["path"] for f in nested["files"]] == ["sub/nested.txt"]
+    zips = client.search_files(ext="zip", max_depth=0, limit=1)
+    assert zips["truncated"] is True
+    assert zips["count"] == 1 and zips["files"][0]["name"] == "release-2.0.0.zip"
 
 
 def test_get_file_info_and_related(server, tmp_path):
     base, _ = server
     client = make_client(base, tmp_path)
-    info = client.get_file_info("ChatApp-8.44.0-362-202612281153-Aptoide-release.apk")
-    assert info["size_bytes"] == 3072
-    assert info["related"] == ["ChatApp-8.44.0-362-202612281153-Aptoide-release.png"]
-    with pytest.raises(ApkFileError, match="没有文件"):
-        client.get_file_info("nope.apk")
-    with pytest.raises(ApkFileError, match="不合法"):
+    info = client.get_file_info("release-1.0.0.zip")
+    assert info["size_bytes"] == 2048
+    assert info["related"] == ["release-1.0.0.png"]
+    sub_info = client.get_file_info("sub/nested.txt")
+    assert sub_info["path"] == "sub/nested.txt"
+    with pytest.raises(FileServerError, match="没有文件"):
+        client.get_file_info("nope.txt")
+    with pytest.raises(FileServerError, match="是目录"):
+        client.get_file_info("sub")
+    with pytest.raises(FileServerError, match="不能包含 .."):
         client.get_file_info("../etc/passwd")
 
 
 def test_read_text_file(server, tmp_path):
     base, _ = server
     client = make_client(base, tmp_path)
-    res = client.read_text_file("1. Optimized the game interface for easier voice i.txt")
-    assert "Added CP" in res["content"]
+    res = client.read_text_file("notes.txt")
+    assert "hello notes" in res["content"]
     assert res["truncated"] is False
-    truncated = client.read_text_file(
-        "1. Optimized the game interface for easier voice i.txt", max_chars=100
-    )
-    assert truncated["truncated"] is False  # 内容不足 100 字符
-    with pytest.raises(ApkFileError, match="不是文本文件"):
-        client.read_text_file("ChatApp-8.44.0-362-202612281153-Aptoide-release.png")
-    with pytest.raises(ApkFileError, match="超过文本读取上限"):
+    nested = client.read_text_file("sub/nested.txt", max_chars=100)
+    assert "nested note" in nested["content"]
+    with pytest.raises(FileServerError, match="不是支持的文本类型"):
+        client.read_text_file("release-2.0.0.zip")
+    with pytest.raises(FileServerError, match="超过文本读取上限"):
         client.read_text_file("big.txt")
+    with pytest.raises(FileServerError, match="NUL"):
+        client.read_text_file("binary.txt")
 
 
 def test_download_file(server, tmp_path):
     base, payloads = server
     client = make_client(base, tmp_path)
-    name = "DemoApp_1.15.0_122_Product_release_202612191839.apk"
+    name = "release-1.0.0.zip"
     res = client.download_file(name)
     target = tmp_path / name
     assert res["status"] == "downloaded"
     assert res["path"] == str(target)
-    assert res["bytes"] == 1024
+    assert res["bytes"] == 2048
     assert target.read_bytes() == payloads[name]
     assert res["sha256"] == hashlib.sha256(payloads[name]).hexdigest()
 
@@ -217,23 +251,28 @@ def test_download_file(server, tmp_path):
     assert again["status"] == "exists"
     assert again["sha256"] == res["sha256"]
 
-    sub = client.download_file(name, dest_dir="sub")
-    assert sub["status"] == "downloaded"
-    assert (tmp_path / "sub" / name).exists()
+    nested = client.download_file("sub/nested.txt", dest_dir="out")
+    assert nested["status"] == "downloaded"
+    assert nested["remote_path"] == "sub/nested.txt"
+    assert (tmp_path / "out" / "nested.txt").exists()
 
-    with pytest.raises(ApkFileError, match="不在允许的下载根目录"):
+    with pytest.raises(FileServerError, match="不在允许的下载根目录"):
         client.download_file(name, dest_dir="../outside")
-    with pytest.raises(ApkFileError, match="不在允许的下载根目录"):
+    with pytest.raises(FileServerError, match="不在允许的下载根目录"):
         client.download_file(name, dest_dir="/etc")
 
-    # 目标已存在但大小不符时拒绝覆盖
-    other = tmp_path / "sub" / "DemoApp_1.16.0_123_ServerT_release_202612281013.apk"
+    other = tmp_path / "out" / "release-2.0.0.zip"
     other.write_bytes(b"tiny")
-    with pytest.raises(ApkFileError, match="大小不符"):
-        client.download_file(other.name, dest_dir="sub")
+    with pytest.raises(FileServerError, match="大小不符"):
+        client.download_file("release-2.0.0.zip", dest_dir="out")
 
-    # 服务器内容与目录列表大小不符：中止并清理 .part 临时文件
-    with pytest.raises(ApkFileError, match="下载大小与目录列表不符"):
-        client.download_file("bad.apk")
-    assert not (tmp_path / "bad.apk").exists()
+    with pytest.raises(FileServerError, match="下载大小与目录列表不符"):
+        client.download_file("bad.bin")
+    assert not (tmp_path / "bad.bin").exists()
     assert not list(tmp_path.glob(".*.part.*"))
+
+
+def test_missing_base_url_env(monkeypatch):
+    monkeypatch.delenv(ENV_BASE_URL, raising=False)
+    with pytest.raises(FileServerError, match=ENV_BASE_URL):
+        FileServerClient()
